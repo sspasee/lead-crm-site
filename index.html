@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Lead Parser — Личная CRM</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Lock Screen -->
+  <main class="lock-shell" id="lock-screen">
+    <div class="lock-card">
+      <div class="lock-badge">AES-256-GCM</div>
+      <div class="brand-row">
+        <div class="brand-logo" aria-hidden="true">LP</div>
+        <div>
+          <h1 class="lock-title">Личная CRM</h1>
+          <div class="muted">База лидов зашифрована. Доступ только по вашему паролю.</div>
+        </div>
+      </div>
+
+      <form id="unlock-form" class="form-stack">
+        <div class="field">
+          <label for="unlock-password">Пароль от базы</label>
+          <input
+            id="unlock-password"
+            type="password"
+            class="input"
+            autocomplete="current-password"
+            placeholder="Введите пароль..."
+            required
+          />
+        </div>
+
+        <label class="checkbox-label">
+          <input type="checkbox" id="remember-session" checked />
+          <span>Не запрашивать пароль повторно до закрытия вкладки</span>
+        </label>
+
+        <div class="error-box" id="unlock-error" hidden></div>
+
+        <button class="btn btn-primary btn-full" id="unlock-btn" type="submit">
+          Разблокировать CRM
+        </button>
+      </form>
+
+      <div class="lock-footer">
+        <label class="file-link">
+          <input type="file" id="custom-bundle-file" accept=".json" hidden />
+          <span>Или открыть локальный файл <code>leads.enc.json</code> с устройства</span>
+        </label>
+      </div>
+    </div>
+  </main>
+
+  <!-- Main CRM Workspace (hidden until decrypted) -->
+  <div class="crm-shell" id="crm-app" hidden>
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-logo sm" aria-hidden="true">LP</div>
+        <div>
+          <h1 class="page-title">Личная CRM лидов</h1>
+          <div class="muted" id="snapshot-meta">Снимок: —</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-secondary btn-sm" id="export-changes-btn" type="button" hidden>
+          Экспорт правок для ПК (<span id="changes-count">0</span>)
+        </button>
+        <button class="btn btn-secondary btn-sm" id="export-csv-btn" type="button">
+          Скачать CSV
+        </button>
+        <button class="btn btn-danger btn-sm" id="lock-btn" type="button">
+          Заблокировать
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Всего лидов</div>
+          <div class="kpi-value" id="kpi-total">0</div>
+          <div class="kpi-sub" id="kpi-sub-high">High: 0 · Medium: 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Telegram</div>
+          <div class="kpi-value" id="kpi-tg">0</div>
+          <div class="kpi-sub" id="kpi-sub-both">TG + WA: 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">WhatsApp</div>
+          <div class="kpi-value" id="kpi-wa">0</div>
+          <div class="kpi-sub">Прямые ссылки и бизнес</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Новые</div>
+          <div class="kpi-value" id="kpi-new">0</div>
+          <div class="kpi-sub" id="kpi-sub-sent">Отправлено: 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">В диалоге / Сделки</div>
+          <div class="kpi-value" id="kpi-active">0</div>
+          <div class="kpi-sub">Ответили + В работе + Сделка</div>
+        </div>
+      </div>
+
+      <div class="card toolbar-card">
+        <div class="filters-grid">
+          <input type="search" id="f-search" class="input" placeholder="Поиск: компания, TG, WA, телефон, адрес..." />
+          <select id="f-city" class="input"><option value="">Все города</option></select>
+          <select id="f-query" class="input"><option value="">Все запросы</option></select>
+          <select id="f-priority" class="input">
+            <option value="">Приоритет: все</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+          </select>
+          <select id="f-messenger" class="input">
+            <option value="">Мессенджер: любой</option>
+            <option value="tg">Есть Telegram</option>
+            <option value="wa">Есть WhatsApp</option>
+            <option value="both">TG + WA</option>
+          </select>
+          <select id="f-issue" class="input">
+            <option value="">Проблема: любая</option>
+            <option value="NO_WEBSITE">Нет сайта</option>
+            <option value="SOCIAL_ONLY_WEBSITE">Сайт = соцсеть</option>
+            <option value="WEBSITE_DEAD">Сайт не работает</option>
+            <option value="WEBSITE_OUTDATED">Сайт устарел</option>
+            <option value="PHONE_MISMATCH">Разные телефоны</option>
+            <option value="PHONE_MISSING_OR_INVALID">Нет / битый телефон</option>
+            <option value="ADDRESS_MISMATCH">Расхождение адреса</option>
+            <option value="PRICES_MISSING">Нет прайс-листа</option>
+            <option value="PRICES_INCONSISTENT">Разный прайс</option>
+            <option value="SINGLE_PLATFORM_ONLY">Только 1 площадка</option>
+          </select>
+          <select id="f-crm-status" class="input">
+            <option value="">CRM-статус: все</option>
+            <option value="new">Новый</option>
+            <option value="sent">Отправлено</option>
+            <option value="replied">Ответил</option>
+            <option value="in_progress">В работе</option>
+            <option value="converted">Сделка</option>
+            <option value="ignored">Пропущен</option>
+          </select>
+          <select id="f-sort" class="input">
+            <option value="priority:asc">Сортировка: приоритет (High)</option>
+            <option value="issues_count:desc">Больше всего ошибок</option>
+            <option value="company_name:asc">По названию (А-Я)</option>
+            <option value="match_score:desc">Точность склейки</option>
+          </select>
+        </div>
+        <div class="toolbar-actions">
+          <button class="btn btn-ghost btn-sm" id="reset-filters-btn" type="button">Сбросить фильтры</button>
+          <span class="muted">Изменения CRM-статусов и заметок сохраняются в браузере этого устройства</span>
+          <div class="spacer"></div>
+          <button class="btn btn-ghost btn-sm" id="clear-local-edits-btn" type="button" hidden>
+            Сбросить локальные правки
+          </button>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 80px;">Приор.</th>
+                <th>Компания</th>
+                <th style="width: 155px;">Мессенджеры</th>
+                <th>Сайт и аудит</th>
+                <th style="width: 132px;">CRM-статус</th>
+                <th style="width: 215px;">Питч и действия</th>
+              </tr>
+            </thead>
+            <tbody id="leads-tbody"></tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="leads-empty" hidden>
+          <div class="empty-title">Лиды не найдены</div>
+          <div class="empty-desc">Измените параметры фильтрации.</div>
+        </div>
+        <div class="pagination-bar">
+          <span class="muted" id="page-info">Показано 0 из 0</span>
+          <div class="pagination-btns">
+            <button class="btn btn-secondary btn-sm" id="prev-page-btn" type="button">Назад</button>
+            <button class="btn btn-secondary btn-sm" id="next-page-btn" type="button">Вперёд</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Slide-Over Detail Drawer -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="lead-drawer" id="lead-drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-badges" id="drawer-badges"></div>
+        <h2 class="drawer-title" id="drawer-title">Карточка</h2>
+        <div class="muted" id="drawer-subtitle"></div>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="close-drawer-btn" type="button" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
